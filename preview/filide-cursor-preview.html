@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FIlide Cursor 预览</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .surface-light {
+      background: #f8fafc;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .surface-dark {
+      background: #0b1120;
+      background-image: radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .surface-vision {
+      background: linear-gradient(135deg, #e0f2fe 0%, #ede9fe 48%, #f1f5f9 100%);
+    }
+    .surface-indigo {
+      background: linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #3b82f6 100%);
+    }
+    .surface-slate {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    }
+    .cursor-card {
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .cursor-card:hover {
+      transform: translateY(-2px);
+    }
+    .hotspot-dot {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 1.5px #fff, 0 0 8px rgba(239, 68, 68, 0.85);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-wait svg {
+      animation: spin-slow 1.15s linear infinite;
+    }
+    .checker {
+      background-image:
+        linear-gradient(45deg, rgba(148,163,184,0.16) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148,163,184,0.16) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148,163,184,0.16) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148,163,184,0.16) 75%);
+      background-size: 14px 14px;
+      background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Header -->
+    <header class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">FIlide Cursor</h1>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-emerald-700 border border-sky-200">30 款跨系统槽位 × 双主题 (60 SVG)</span>
+        </div>
+        <p class="text-sm text-slate-600">覆盖 Windows、macOS、Linux (Xcursor/Wayland) 与 Web CSS 的 30 款双主题矢量光标（共 60 个 SVG），搭配极光绿流光动效与统一叠加规范。</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-xl border border-slate-200 p-1 bg-slate-50" id="themeSwitch">
+          <button type="button" data-theme="both" class="theme-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-900 shadow-sm">双套对比</button>
+          <button type="button" data-theme="light" class="theme-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900">浅色 Light</button>
+          <button type="button" data-theme="dark" class="theme-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900">深色 Dark</button>
+        </div>
+
+        <button type="button" id="hotspotToggle" class="px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-red-500"></span>
+          热点标记
+        </button>
+      </div>
+    </header>
+
+    <!-- Controls Toolbar -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-1.5" id="categoryTabs"></div>
+
+      <div class="flex flex-wrap items-center gap-4">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium text-slate-500">尺寸</span>
+          <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" id="sizeSwitch">
+            <button type="button" data-size="24" class="size-btn px-2 py-1 rounded text-xs font-medium text-slate-600">24</button>
+            <button type="button" data-size="32" class="size-btn px-2 py-1 rounded text-xs font-medium text-slate-600">32</button>
+            <button type="button" data-size="48" class="size-btn px-2 py-1 rounded text-xs font-medium bg-white text-slate-900 shadow-sm">48</button>
+            <button type="button" data-size="64" class="size-btn px-2 py-1 rounded text-xs font-medium text-slate-600">64</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium text-slate-500">背景</span>
+          <div class="flex items-center gap-1.5" id="bgSwitch">
+            <button type="button" data-bg="surface-vision" title="Vision 浅蓝紫渐变" class="bg-btn w-6 h-6 rounded-full border border-slate-300 surface-vision"></button>
+            <button type="button" data-bg="surface-light" title="浅色网格" class="bg-btn w-6 h-6 rounded-full border border-slate-300 surface-light"></button>
+            <button type="button" data-bg="surface-indigo" title="靛蓝渐变背景" class="bg-btn w-6 h-6 rounded-full border border-slate-300 surface-indigo"></button>
+            <button type="button" data-bg="surface-dark" title="深色网格" class="bg-btn w-6 h-6 rounded-full border border-slate-500 surface-dark"></button>
+            <button type="button" data-bg="surface-slate" title="深灰渐变" class="bg-btn w-6 h-6 rounded-full border-2 border-sky-500 surface-slate"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Grid -->
+    <main id="cursorGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></main>
+
+    <!-- Live Playground -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900">实时手感测试区</h2>
+          <p class="text-xs text-slate-500">将鼠标移到下面不同交互区域，直接体验实际光标切换与热点对齐感。</p>
+        </div>
+        <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50" id="playThemeSwitch">
+          <button type="button" data-pt="light" class="pt-btn px-2.5 py-1 rounded text-xs font-medium bg-white text-slate-900 shadow-sm">使用浅色套</button>
+          <button type="button" data-pt="dark" class="pt-btn px-2.5 py-1 rounded text-xs font-medium text-slate-600">使用深色套</button>
+        </div>
+      </div>
+
+      <div id="playground" class="rounded-xl p-5 border border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-3 transition-colors surface-slate">
+        <div data-cur="normal" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-slate-900">默认指针</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">正常选择 · normal</div>
+        </div>
+        <div data-cur="pointer" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-emerald-700">按钮 / 链接</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">pointer</div>
+        </div>
+        <div data-cur="text" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-slate-900">文本输入区</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">text</div>
+        </div>
+        <div data-cur="progress" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-emerald-700">在后台工作</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">progress</div>
+        </div>
+        <div data-cur="move" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-slate-900">四向移动</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">move</div>
+        </div>
+        <div data-cur="not-allowed" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-red-600">禁用区域</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">not-allowed</div>
+        </div>
+        <div data-cur="crosshair" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-slate-900">精确选择</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">crosshair</div>
+        </div>
+        <div data-cur="pen" class="play-zone bg-white/85 backdrop-blur border border-slate-200/80 rounded-xl p-4 text-center">
+          <div class="text-sm font-semibold text-slate-900">画笔绘制</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">pen</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Design Summary -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
+        <div class="font-semibold text-slate-900">圆润几何轮廓</div>
+        <p>无尾直边倒角主指针与极简连续路径，兼顾友好弧度与干净几何辨识度。</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
+        <div class="font-semibold text-slate-900">克制极光绿动效</div>
+        <p>仅在加载与后台工作态使用极光绿渐变流光（#A7F3D0 → #10B981），禁用态保留清晰红色。</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-1.5">
+        <div class="font-semibold text-slate-900">统一描边与叠加规范</div>
+        <p>32×32 viewBox、圆端等宽描边，基础光标右上叠加、手型光标左下反差描边，小尺寸同样清晰。</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Inspector Modal -->
+  <div id="modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 id="modalTitle" class="text-base font-bold text-slate-900"></h3>
+          <p id="modalSub" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button type="button" id="closeModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl border border-slate-200 checker p-6 flex flex-col items-center justify-center relative surface-light">
+            <span class="text-[11px] font-medium text-slate-500 mb-2">Light · 浅色</span>
+            <div id="modalLightSvg" class="relative w-24 h-24 flex items-center justify-center"></div>
+          </div>
+          <div class="rounded-xl border border-slate-700 p-6 flex flex-col items-center justify-center relative surface-dark">
+            <span class="text-[11px] font-medium text-slate-400 mb-2">Dark · 深色</span>
+            <div id="modalDarkSvg" class="relative w-24 h-24 flex items-center justify-center"></div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500">查看代码主题：</span>
+            <button type="button" data-mt="light" class="mt-btn px-2.5 py-1 rounded-md bg-slate-900 text-white font-medium">Light</button>
+            <button type="button" data-mt="dark" class="mt-btn px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 font-medium">Dark</button>
+          </div>
+          <span id="modalHotspot" class="font-mono text-slate-500"></span>
+        </div>
+
+        <pre id="modalCode" class="bg-slate-950 text-sky-100 text-[11px] leading-relaxed p-3.5 rounded-xl overflow-x-auto max-h-44"></pre>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" id="copySvgBtn" class="px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50">复制 SVG 代码</button>
+          <button type="button" id="dlLightBtn" class="px-4 py-2 rounded-xl text-xs font-medium bg-slate-900 text-white hover:bg-slate-800">下载 Light .svg</button>
+          <button type="button" id="dlDarkBtn" class="px-4 py-2 rounded-xl text-xs font-medium bg-sky-600 text-white hover:bg-sky-700">下载 Dark .svg</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+
+  <script>
+    const CURSOR_DATA = {"light": [{"id": "normal", "label": "Normal Select", "cn": "正常选择", "slot": "normal", "category": "基础", "hotspot": [10, 7], "css": "default", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/></svg>"}, {"id": "text", "label": "Text Select", "cn": "文本选择", "slot": "ibeam", "category": "输入", "hotspot": [16, 16], "css": "text", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"14.1\" y=\"5.6\" width=\"3.8\" height=\"20.8\" rx=\"1.9\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></svg>"}, {"id": "pointer", "label": "Link Select", "cn": "链接选择", "slot": "hand", "category": "交互", "hotspot": [14, 6], "css": "pointer", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11.6 15.4 L11.6 8.2 C11.6 5.2 16.4 5.2 16.4 8.2 L16.4 13.0 C19.8 13.0 23.6 14.2 23.6 18.2 C23.6 23.4 20.2 26.2 15.8 26.2 C12.4 26.2 10.0 24.6 8.4 21.8 L6.8 19.0 C5.2 16.4 7.6 13.6 10.2 15.2 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/></svg>"}, {"id": "wait", "label": "Busy", "cn": "忙", "slot": "wait", "category": "状态", "hotspot": [16, 16], "css": "wait", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><defs><linearGradient id=\"gw-light\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#A7F3D0\"/><stop offset=\"50%\" stop-color=\"#34D399\"/><stop offset=\"100%\" stop-color=\"#059669\"/></linearGradient></defs><style>@keyframes flow-light-w { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -54; } }.flow-w-light { stroke-dasharray: 28 26; animation: flow-light-w 1.15s linear infinite; }</style><circle cx=\"16\" cy=\"16\" r=\"8.6\" stroke=\"#0F1E32\" stroke-width=\"6.0\"/><circle cx=\"16\" cy=\"16\" r=\"8.6\" stroke=\"#059669\" stroke-width=\"3.2\" opacity=\"0.28\"/><circle class=\"flow-w-light\" cx=\"16\" cy=\"16\" r=\"8.6\" stroke=\"url(#gw-light)\" stroke-width=\"3.4\"/></svg>"}, {"id": "ns-resize", "label": "Vertical Resize", "cn": "垂直调整大小", "slot": "sizens", "category": "调整", "hotspot": [16, 16], "css": "ns-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/></svg>"}, {"id": "ew-resize", "label": "Horizontal Resize", "cn": "水平调整大小", "slot": "sizewe", "category": "调整", "hotspot": [16, 16], "css": "ew-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(90 16 16)\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></g></svg>"}, {"id": "nwse-resize", "label": "Diagonal Resize 1", "cn": "沿对角线调整大小 1", "slot": "sizenwse", "category": "调整", "hotspot": [16, 16], "css": "nwse-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-45 16 16)\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></g></svg>"}, {"id": "nesw-resize", "label": "Diagonal Resize 2", "cn": "沿对角线调整大小 2", "slot": "sizenesw", "category": "调整", "hotspot": [16, 16], "css": "nesw-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(45 16 16)\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></g></svg>"}, {"id": "move", "label": "Move", "cn": "移动", "slot": "sizeall", "category": "调整", "hotspot": [16, 16], "css": "move", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.91 6.10 Q16.00 4.80 17.09 6.10 L19.52 9.00 Q20.20 9.80 19.15 9.80 L18.75 9.80 Q17.70 9.80 17.70 10.85 L17.70 12.60 Q17.70 14.30 19.40 14.30 L21.15 14.30 Q22.20 14.30 22.20 13.25 L22.20 12.85 Q22.20 11.80 23.00 12.48 L25.90 14.91 Q27.20 16.00 25.90 17.09 L23.00 19.52 Q22.20 20.20 22.20 19.15 L22.20 18.75 Q22.20 17.70 21.15 17.70 L19.40 17.70 Q17.70 17.70 17.70 19.40 L17.70 21.15 Q17.70 22.20 18.75 22.20 L19.15 22.20 Q20.20 22.20 19.52 23.00 L17.09 25.90 Q16.00 27.20 14.91 25.90 L12.48 23.00 Q11.80 22.20 12.85 22.20 L13.25 22.20 Q14.30 22.20 14.30 21.15 L14.30 19.40 Q14.30 17.70 12.60 17.70 L10.85 17.70 Q9.80 17.70 9.80 18.75 L9.80 19.15 Q9.80 20.20 9.00 19.52 L6.10 17.09 Q4.80 16.00 6.10 14.91 L9.00 12.48 Q9.80 11.80 9.80 12.85 L9.80 13.25 Q9.80 14.30 10.85 14.30 L12.60 14.30 Q14.30 14.30 14.30 12.60 L14.30 10.85 Q14.30 9.80 13.25 9.80 L12.85 9.80 Q11.80 9.80 12.48 9.00 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/></svg>"}, {"id": "help", "label": "Help Select", "cn": "帮助选择", "slot": "help", "category": "状态", "hotspot": [7, 8], "css": "help", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/><path d=\"M20.9 8.7 C20.9 6.3 25.5 6.3 25.5 8.6 C25.5 10.2 23.2 10.6 23.2 12.2\" stroke=\"#0F1E32\" stroke-width=\"5.2\"/><circle cx=\"23.2\" cy=\"15.1\" r=\"2.6\" fill=\"#0F1E32\"/><path d=\"M20.9 8.7 C20.9 6.3 25.5 6.3 25.5 8.6 C25.5 10.2 23.2 10.6 23.2 12.2\" stroke=\"#FFFFFF\" stroke-width=\"2.4\"/><circle cx=\"23.2\" cy=\"15.1\" r=\"1.2\" fill=\"#FFFFFF\"/></svg>"}, {"id": "not-allowed", "label": "Unavailable", "cn": "不可用", "slot": "no", "category": "状态", "hotspot": [7, 8], "css": "not-allowed", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/><circle cx=\"23.2\" cy=\"11.2\" r=\"4.9\" stroke=\"#0F1E32\" stroke-width=\"5.2\"/><path d=\"M19.8 7.8 L26.6 14.6\" stroke=\"#0F1E32\" stroke-width=\"5.2\"/><circle cx=\"23.2\" cy=\"11.2\" r=\"4.9\" stroke=\"#EF4444\" stroke-width=\"2.4\"/><path d=\"M19.8 7.8 L26.6 14.6\" stroke=\"#EF4444\" stroke-width=\"2.4\"/></svg>"}, {"id": "progress", "label": "Working in Background", "cn": "在后台工作", "slot": "appstarting", "category": "状态", "hotspot": [10, 7], "css": "progress", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><defs><linearGradient id=\"gp-light\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#A7F3D0\"/><stop offset=\"50%\" stop-color=\"#34D399\"/><stop offset=\"100%\" stop-color=\"#059669\"/></linearGradient><filter id=\"glow-light\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\"><feGaussianBlur stdDeviation=\"1.4\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter></defs><style>@keyframes flow-light { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -62; } }.flow-rim-light { stroke-dasharray: 22 40; animation: flow-light 1.35s linear infinite; }.flow-rim2-light { stroke-dasharray: 12 50; animation: flow-light 1.35s linear infinite; }</style><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"none\" stroke=\"#059669\" stroke-width=\"2.4\" opacity=\"0.32\"/><g filter=\"url(#glow-light)\"><path class=\"flow-rim-light\" d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"none\" stroke=\"url(#gp-light)\" stroke-width=\"2.8\"/><path class=\"flow-rim2-light\" d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"none\" stroke=\"#A7F3D0\" stroke-width=\"1.5\"/></g></svg>"}, {"id": "alternate", "label": "Alternate Select", "cn": "备用选择", "slot": "up", "category": "基础", "hotspot": [16, 10], "css": "default", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.50 10.80 Q16.00 8.20 17.50 10.80 L22.10 18.80 Q23.60 21.40 20.60 21.40 L11.40 21.40 Q8.40 21.40 9.90 18.80 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/></svg>"}, {"id": "crosshair", "label": "Precision Select", "cn": "精确选择", "slot": "cross", "category": "工具", "hotspot": [16, 16], "css": "crosshair", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 6.8 L16 25.2 M6.8 16 L25.2 16\" stroke=\"#0F1E32\" stroke-width=\"5.6\"/><path d=\"M16 6.8 L16 25.2 M6.8 16 L25.2 16\" stroke=\"#FFFFFF\" stroke-width=\"2.4\"/></svg>"}, {"id": "pen", "label": "Handwriting", "cn": "笔", "slot": "nwpen", "category": "工具", "hotspot": [7, 7], "css": "crosshair", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7.4 7.4 C10.8 7.0 13.8 9.2 15.6 11.4 L24.2 21.4 C25.6 23.0 23.0 25.6 21.4 24.2 L11.4 15.6 C9.2 13.8 7.0 10.8 7.4 7.4 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.25\"/></svg>"}, {"id": "location", "label": "Location Select", "cn": "位置选择", "slot": "pin", "category": "交互", "hotspot": [14, 4], "css": "pointer", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(0 -1.6)\"><path d=\"M11.6 15.4 L11.6 8.2 C11.6 5.2 16.4 5.2 16.4 8.2 L16.4 13.0 C19.8 13.0 23.6 14.2 23.6 18.2 C23.6 23.4 20.2 26.2 15.8 26.2 C12.4 26.2 10.0 24.6 8.4 21.8 L6.8 19.0 C5.2 16.4 7.6 13.6 10.2 15.2 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/></g><path d=\"M12.2 15.8 C8.6 15.8 6.4 18.4 6.4 21.6 C6.4 25.2 12.2 29.0 12.2 29.0 C12.2 29.0 18.0 25.2 18.0 21.6 C18.0 18.4 15.8 15.8 12.2 15.8 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/><circle cx=\"12.2\" cy=\"21.2\" r=\"1.8\" fill=\"#0F1E32\"/></svg>"}, {"id": "person", "label": "Person Select", "cn": "个人选择", "slot": "person", "category": "交互", "hotspot": [14, 4], "css": "pointer", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(0 -1.6)\"><path d=\"M11.6 15.4 L11.6 8.2 C11.6 5.2 16.4 5.2 16.4 8.2 L16.4 13.0 C19.8 13.0 23.6 14.2 23.6 18.2 C23.6 23.4 20.2 26.2 15.8 26.2 C12.4 26.2 10.0 24.6 8.4 21.8 L6.8 19.0 C5.2 16.4 7.6 13.6 10.2 15.2 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/></g><path d=\"M12.2 22.8 C8.0 22.8 6.2 25.4 6.2 28.2 C6.2 28.9 6.8 29.2 7.5 29.2 L16.9 29.2 C17.6 29.2 18.2 28.9 18.2 28.2 C18.2 25.4 16.4 22.8 12.2 22.8 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/><circle cx=\"12.2\" cy=\"19.1\" r=\"3.1\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/></svg>"}, {"id": "grab", "label": "Open Hand / Grab", "cn": "张开抓手", "slot": "grab / openhand", "category": "交互", "hotspot": [16, 16], "css": "grab", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.4 15.2 L10.4 8.6 C10.4 6.6 13.6 6.6 13.6 8.6 L13.6 12.2 L13.6 7.0 C13.6 5.0 16.8 5.0 16.8 7.0 L16.8 12.0 L16.8 8.2 C16.8 6.2 20.0 6.2 20.0 8.2 L20.0 12.8 L20.0 10.6 C20.0 8.8 23.0 8.8 23.0 10.6 L23.0 18.4 C23.0 23.4 19.6 26.2 15.6 26.2 C12.0 26.2 9.4 24.4 7.8 21.4 L6.4 18.8 C5.1 16.4 7.5 13.8 9.8 15.4 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/></svg>"}, {"id": "grabbing", "label": "Closed Hand / Grabbing", "cn": "抓握状态", "slot": "grabbing / closedhand", "category": "交互", "hotspot": [16, 16], "css": "grabbing", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.6 15.4 C9.6 12.2 12.2 10.8 15.4 10.8 L18.6 10.8 C21.8 10.8 23.8 12.8 23.8 16.2 L23.8 18.8 C23.8 23.2 20.6 26.0 16.2 26.0 C12.0 26.0 9.6 23.2 9.6 19.0 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.25\"/><path d=\"M13.6 11.2 L13.6 15.2 M17.0 11.0 L17.0 15.2 M20.2 11.4 L20.2 15.2\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/></svg>"}, {"id": "copy", "label": "Copy", "cn": "复制", "slot": "copy / dragcopy", "category": "状态", "hotspot": [7, 8], "css": "copy", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/><path d=\"M23.2 7.2 L23.2 15.2 M19.2 11.2 L27.2 11.2\" stroke=\"#0F1E32\" stroke-width=\"5.2\"/><path d=\"M23.2 7.2 L23.2 15.2 M19.2 11.2 L27.2 11.2\" stroke=\"#FFFFFF\" stroke-width=\"2.4\"/></svg>"}, {"id": "alias", "label": "Alias / Shortcut", "cn": "创建快捷方式", "slot": "alias / draglink", "category": "状态", "hotspot": [7, 8], "css": "alias", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/><path d=\"M19.8 14.0 C19.9 10.8 21.9 9.7 26.0 9.7 M23.5 7.4 L26.2 9.7 L23.5 12.0\" stroke=\"#0F1E32\" stroke-width=\"5.2\"/><path d=\"M19.8 14.0 C19.9 10.8 21.9 9.7 26.0 9.7 M23.5 7.4 L26.2 9.7 L23.5 12.0\" stroke=\"#FFFFFF\" stroke-width=\"2.4\"/></svg>"}, {"id": "context-menu", "label": "Context Menu", "cn": "上下文菜单", "slot": "context-menu", "category": "状态", "hotspot": [7, 8], "css": "context-menu", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/><rect x=\"18.6\" y=\"6.6\" width=\"9.2\" height=\"9.2\" rx=\"2.4\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/><path d=\"M21.0 9.5 L25.4 9.5 M21.0 11.4 L25.4 11.4 M21.0 13.3 L24.0 13.3\" stroke=\"#0F1E32\" stroke-width=\"1.8\"/></svg>"}, {"id": "vertical-text", "label": "Vertical Text", "cn": "竖排文本", "slot": "vertical-text", "category": "输入", "hotspot": [16, 16], "css": "vertical-text", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5.6\" y=\"14.1\" width=\"20.8\" height=\"3.8\" rx=\"1.9\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></svg>"}, {"id": "cell", "label": "Cell Select", "cn": "单元格选择", "slot": "cell", "category": "工具", "hotspot": [16, 16], "css": "cell", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.80 8.40 Q13.80 7.00 15.20 7.00 L16.80 7.00 Q18.20 7.00 18.20 8.40 L18.20 12.40 Q18.20 13.80 19.60 13.80 L23.60 13.80 Q25.00 13.80 25.00 15.20 L25.00 16.80 Q25.00 18.20 23.60 18.20 L19.60 18.20 Q18.20 18.20 18.20 19.60 L18.20 23.60 Q18.20 25.00 16.80 25.00 L15.20 25.00 Q13.80 25.00 13.80 23.60 L13.80 19.60 Q13.80 18.20 12.40 18.20 L8.40 18.20 Q7.00 18.20 7.00 16.80 L7.00 15.20 Q7.00 13.80 8.40 13.80 L12.40 13.80 Q13.80 13.80 13.80 12.40 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/></svg>"}, {"id": "zoom-in", "label": "Zoom In", "cn": "放大", "slot": "zoom-in / zoomin", "category": "工具", "hotspot": [14, 14], "css": "zoom-in", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"14.2\" cy=\"14.2\" r=\"7.4\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/><path d=\"M19.6 19.6 L25.6 25.6\" stroke=\"#0F1E32\" stroke-width=\"2.8\"/><path d=\"M14.2 11.2 L14.2 17.2 M11.2 14.2 L17.2 14.2\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></svg>"}, {"id": "zoom-out", "label": "Zoom Out", "cn": "缩小", "slot": "zoom-out / zoomout", "category": "工具", "hotspot": [14, 14], "css": "zoom-out", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"14.2\" cy=\"14.2\" r=\"7.4\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.2\"/><path d=\"M19.6 19.6 L25.6 25.6\" stroke=\"#0F1E32\" stroke-width=\"2.8\"/><path d=\"M11.2 14.2 L17.2 14.2\" stroke=\"#0F1E32\" stroke-width=\"2.0\"/></svg>"}, {"id": "col-resize", "label": "Column Resize", "cn": "调整列宽", "slot": "col-resize", "category": "调整", "hotspot": [16, 16], "css": "col-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"14.6\" y=\"6.8\" width=\"2.8\" height=\"18.4\" rx=\"1.4\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/><path d=\"M7.09 16.95 Q5.80 16.00 7.09 15.05 L10.51 12.55 Q11.80 11.60 11.80 13.20 L11.80 18.80 Q11.80 20.40 10.51 19.45 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.1\"/><path d=\"M24.91 16.95 Q26.20 16.00 24.91 15.05 L21.49 12.55 Q20.20 11.60 20.20 13.20 L20.20 18.80 Q20.20 20.40 21.49 19.45 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.1\"/></svg>"}, {"id": "row-resize", "label": "Row Resize", "cn": "调整行高", "slot": "row-resize", "category": "调整", "hotspot": [16, 16], "css": "row-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(90 16 16)\"><rect x=\"14.6\" y=\"6.8\" width=\"2.8\" height=\"18.4\" rx=\"1.4\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/><path d=\"M7.09 16.95 Q5.80 16.00 7.09 15.05 L10.51 12.55 Q11.80 11.60 11.80 13.20 L11.80 18.80 Q11.80 20.40 10.51 19.45 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.1\"/><path d=\"M24.91 16.95 Q26.20 16.00 24.91 15.05 L21.49 12.55 Q20.20 11.60 20.20 13.20 L20.20 18.80 Q20.20 20.40 21.49 19.45 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.1\"/></g></svg>"}, {"id": "all-scroll", "label": "All Scroll", "cn": "全向滚动", "slot": "all-scroll", "category": "调整", "hotspot": [16, 16], "css": "all-scroll", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"16\" cy=\"16\" r=\"2.8\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.1\"/><path d=\"M16 6.0 L18.6 9.8 L13.4 9.8 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/><path d=\"M16 26.0 L18.6 22.2 L13.4 22.2 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/><path d=\"M6.0 16 L9.8 13.4 L9.8 18.6 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/><path d=\"M26.0 16 L22.2 13.4 L22.2 18.6 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"1.9\"/></svg>"}, {"id": "right-ptr", "label": "Right Pointer", "cn": "右向指针", "slot": "right_ptr", "category": "基础", "hotspot": [22, 7], "css": "default", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(32 0) scale(-1 1)\"><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"#FFFFFF\" stroke=\"#0F1E32\" stroke-width=\"2.35\"/></g></svg>"}], "dark": [{"id": "normal", "label": "Normal Select", "cn": "正常选择", "slot": "normal", "category": "基础", "hotspot": [10, 7], "css": "default", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/></svg>"}, {"id": "text", "label": "Text Select", "cn": "文本选择", "slot": "ibeam", "category": "输入", "hotspot": [16, 16], "css": "text", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"14.1\" y=\"5.6\" width=\"3.8\" height=\"20.8\" rx=\"1.9\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></svg>"}, {"id": "pointer", "label": "Link Select", "cn": "链接选择", "slot": "hand", "category": "交互", "hotspot": [14, 6], "css": "pointer", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M11.6 15.4 L11.6 8.2 C11.6 5.2 16.4 5.2 16.4 8.2 L16.4 13.0 C19.8 13.0 23.6 14.2 23.6 18.2 C23.6 23.4 20.2 26.2 15.8 26.2 C12.4 26.2 10.0 24.6 8.4 21.8 L6.8 19.0 C5.2 16.4 7.6 13.6 10.2 15.2 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/></svg>"}, {"id": "wait", "label": "Busy", "cn": "忙", "slot": "wait", "category": "状态", "hotspot": [16, 16], "css": "wait", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><defs><linearGradient id=\"gw-dark\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#D1FAE5\"/><stop offset=\"50%\" stop-color=\"#6EE7B7\"/><stop offset=\"100%\" stop-color=\"#10B981\"/></linearGradient></defs><style>@keyframes flow-dark-w { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -54; } }.flow-w-dark { stroke-dasharray: 28 26; animation: flow-dark-w 1.15s linear infinite; }</style><circle cx=\"16\" cy=\"16\" r=\"8.6\" stroke=\"#FFFFFF\" stroke-width=\"6.0\"/><circle cx=\"16\" cy=\"16\" r=\"8.6\" stroke=\"#10B981\" stroke-width=\"3.2\" opacity=\"0.28\"/><circle class=\"flow-w-dark\" cx=\"16\" cy=\"16\" r=\"8.6\" stroke=\"url(#gw-dark)\" stroke-width=\"3.4\"/></svg>"}, {"id": "ns-resize", "label": "Vertical Resize", "cn": "垂直调整大小", "slot": "sizens", "category": "调整", "hotspot": [16, 16], "css": "ns-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/></svg>"}, {"id": "ew-resize", "label": "Horizontal Resize", "cn": "水平调整大小", "slot": "sizewe", "category": "调整", "hotspot": [16, 16], "css": "ew-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(90 16 16)\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></g></svg>"}, {"id": "nwse-resize", "label": "Diagonal Resize 1", "cn": "沿对角线调整大小 1", "slot": "sizenwse", "category": "调整", "hotspot": [16, 16], "css": "nwse-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-45 16 16)\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></g></svg>"}, {"id": "nesw-resize", "label": "Diagonal Resize 2", "cn": "沿对角线调整大小 2", "slot": "sizenesw", "category": "调整", "hotspot": [16, 16], "css": "nesw-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(45 16 16)\"><path d=\"M14.67 6.42 Q16.00 4.80 17.33 6.42 L19.83 9.46 Q20.60 10.40 19.38 10.40 L18.92 10.40 Q17.70 10.40 17.70 11.62 L17.70 20.38 Q17.70 21.60 18.92 21.60 L19.38 21.60 Q20.60 21.60 19.83 22.54 L17.33 25.58 Q16.00 27.20 14.67 25.58 L12.17 22.54 Q11.40 21.60 12.62 21.60 L13.08 21.60 Q14.30 21.60 14.30 20.38 L14.30 11.62 Q14.30 10.40 13.08 10.40 L12.62 10.40 Q11.40 10.40 12.17 9.46 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></g></svg>"}, {"id": "move", "label": "Move", "cn": "移动", "slot": "sizeall", "category": "调整", "hotspot": [16, 16], "css": "move", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.91 6.10 Q16.00 4.80 17.09 6.10 L19.52 9.00 Q20.20 9.80 19.15 9.80 L18.75 9.80 Q17.70 9.80 17.70 10.85 L17.70 12.60 Q17.70 14.30 19.40 14.30 L21.15 14.30 Q22.20 14.30 22.20 13.25 L22.20 12.85 Q22.20 11.80 23.00 12.48 L25.90 14.91 Q27.20 16.00 25.90 17.09 L23.00 19.52 Q22.20 20.20 22.20 19.15 L22.20 18.75 Q22.20 17.70 21.15 17.70 L19.40 17.70 Q17.70 17.70 17.70 19.40 L17.70 21.15 Q17.70 22.20 18.75 22.20 L19.15 22.20 Q20.20 22.20 19.52 23.00 L17.09 25.90 Q16.00 27.20 14.91 25.90 L12.48 23.00 Q11.80 22.20 12.85 22.20 L13.25 22.20 Q14.30 22.20 14.30 21.15 L14.30 19.40 Q14.30 17.70 12.60 17.70 L10.85 17.70 Q9.80 17.70 9.80 18.75 L9.80 19.15 Q9.80 20.20 9.00 19.52 L6.10 17.09 Q4.80 16.00 6.10 14.91 L9.00 12.48 Q9.80 11.80 9.80 12.85 L9.80 13.25 Q9.80 14.30 10.85 14.30 L12.60 14.30 Q14.30 14.30 14.30 12.60 L14.30 10.85 Q14.30 9.80 13.25 9.80 L12.85 9.80 Q11.80 9.80 12.48 9.00 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/></svg>"}, {"id": "help", "label": "Help Select", "cn": "帮助选择", "slot": "help", "category": "状态", "hotspot": [7, 8], "css": "help", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/><path d=\"M20.9 8.7 C20.9 6.3 25.5 6.3 25.5 8.6 C25.5 10.2 23.2 10.6 23.2 12.2\" stroke=\"#FFFFFF\" stroke-width=\"5.2\"/><circle cx=\"23.2\" cy=\"15.1\" r=\"2.6\" fill=\"#FFFFFF\"/><path d=\"M20.9 8.7 C20.9 6.3 25.5 6.3 25.5 8.6 C25.5 10.2 23.2 10.6 23.2 12.2\" stroke=\"#0F1E32\" stroke-width=\"2.4\"/><circle cx=\"23.2\" cy=\"15.1\" r=\"1.2\" fill=\"#0F1E32\"/></svg>"}, {"id": "not-allowed", "label": "Unavailable", "cn": "不可用", "slot": "no", "category": "状态", "hotspot": [7, 8], "css": "not-allowed", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/><circle cx=\"23.2\" cy=\"11.2\" r=\"4.9\" stroke=\"#FFFFFF\" stroke-width=\"5.2\"/><path d=\"M19.8 7.8 L26.6 14.6\" stroke=\"#FFFFFF\" stroke-width=\"5.2\"/><circle cx=\"23.2\" cy=\"11.2\" r=\"4.9\" stroke=\"#F87171\" stroke-width=\"2.4\"/><path d=\"M19.8 7.8 L26.6 14.6\" stroke=\"#F87171\" stroke-width=\"2.4\"/></svg>"}, {"id": "progress", "label": "Working in Background", "cn": "在后台工作", "slot": "appstarting", "category": "状态", "hotspot": [10, 7], "css": "progress", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><defs><linearGradient id=\"gp-dark\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#D1FAE5\"/><stop offset=\"50%\" stop-color=\"#6EE7B7\"/><stop offset=\"100%\" stop-color=\"#10B981\"/></linearGradient><filter id=\"glow-dark\" x=\"-40%\" y=\"-40%\" width=\"180%\" height=\"180%\"><feGaussianBlur stdDeviation=\"1.4\" result=\"b\"/><feMerge><feMergeNode in=\"b\"/><feMergeNode in=\"SourceGraphic\"/></feMerge></filter></defs><style>@keyframes flow-dark { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -62; } }.flow-rim-dark { stroke-dasharray: 22 40; animation: flow-dark 1.35s linear infinite; }.flow-rim2-dark { stroke-dasharray: 12 50; animation: flow-dark 1.35s linear infinite; }</style><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"none\" stroke=\"#10B981\" stroke-width=\"2.4\" opacity=\"0.32\"/><g filter=\"url(#glow-dark)\"><path class=\"flow-rim-dark\" d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"none\" stroke=\"url(#gp-dark)\" stroke-width=\"2.8\"/><path class=\"flow-rim2-dark\" d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"none\" stroke=\"#D1FAE5\" stroke-width=\"1.5\"/></g></svg>"}, {"id": "alternate", "label": "Alternate Select", "cn": "备用选择", "slot": "up", "category": "基础", "hotspot": [16, 10], "css": "default", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14.50 10.80 Q16.00 8.20 17.50 10.80 L22.10 18.80 Q23.60 21.40 20.60 21.40 L11.40 21.40 Q8.40 21.40 9.90 18.80 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/></svg>"}, {"id": "crosshair", "label": "Precision Select", "cn": "精确选择", "slot": "cross", "category": "工具", "hotspot": [16, 16], "css": "crosshair", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M16 6.8 L16 25.2 M6.8 16 L25.2 16\" stroke=\"#FFFFFF\" stroke-width=\"5.6\"/><path d=\"M16 6.8 L16 25.2 M6.8 16 L25.2 16\" stroke=\"#0F1E32\" stroke-width=\"2.4\"/></svg>"}, {"id": "pen", "label": "Handwriting", "cn": "笔", "slot": "nwpen", "category": "工具", "hotspot": [7, 7], "css": "crosshair", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7.4 7.4 C10.8 7.0 13.8 9.2 15.6 11.4 L24.2 21.4 C25.6 23.0 23.0 25.6 21.4 24.2 L11.4 15.6 C9.2 13.8 7.0 10.8 7.4 7.4 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.25\"/></svg>"}, {"id": "location", "label": "Location Select", "cn": "位置选择", "slot": "pin", "category": "交互", "hotspot": [14, 4], "css": "pointer", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(0 -1.6)\"><path d=\"M11.6 15.4 L11.6 8.2 C11.6 5.2 16.4 5.2 16.4 8.2 L16.4 13.0 C19.8 13.0 23.6 14.2 23.6 18.2 C23.6 23.4 20.2 26.2 15.8 26.2 C12.4 26.2 10.0 24.6 8.4 21.8 L6.8 19.0 C5.2 16.4 7.6 13.6 10.2 15.2 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/></g><path d=\"M12.2 15.8 C8.6 15.8 6.4 18.4 6.4 21.6 C6.4 25.2 12.2 29.0 12.2 29.0 C12.2 29.0 18.0 25.2 18.0 21.6 C18.0 18.4 15.8 15.8 12.2 15.8 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/><circle cx=\"12.2\" cy=\"21.2\" r=\"1.8\" fill=\"#FFFFFF\"/></svg>"}, {"id": "person", "label": "Person Select", "cn": "个人选择", "slot": "person", "category": "交互", "hotspot": [14, 4], "css": "pointer", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(0 -1.6)\"><path d=\"M11.6 15.4 L11.6 8.2 C11.6 5.2 16.4 5.2 16.4 8.2 L16.4 13.0 C19.8 13.0 23.6 14.2 23.6 18.2 C23.6 23.4 20.2 26.2 15.8 26.2 C12.4 26.2 10.0 24.6 8.4 21.8 L6.8 19.0 C5.2 16.4 7.6 13.6 10.2 15.2 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/></g><path d=\"M12.2 22.8 C8.0 22.8 6.2 25.4 6.2 28.2 C6.2 28.9 6.8 29.2 7.5 29.2 L16.9 29.2 C17.6 29.2 18.2 28.9 18.2 28.2 C18.2 25.4 16.4 22.8 12.2 22.8 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/><circle cx=\"12.2\" cy=\"19.1\" r=\"3.1\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/></svg>"}, {"id": "grab", "label": "Open Hand / Grab", "cn": "张开抓手", "slot": "grab / openhand", "category": "交互", "hotspot": [16, 16], "css": "grab", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10.4 15.2 L10.4 8.6 C10.4 6.6 13.6 6.6 13.6 8.6 L13.6 12.2 L13.6 7.0 C13.6 5.0 16.8 5.0 16.8 7.0 L16.8 12.0 L16.8 8.2 C16.8 6.2 20.0 6.2 20.0 8.2 L20.0 12.8 L20.0 10.6 C20.0 8.8 23.0 8.8 23.0 10.6 L23.0 18.4 C23.0 23.4 19.6 26.2 15.6 26.2 C12.0 26.2 9.4 24.4 7.8 21.4 L6.4 18.8 C5.1 16.4 7.5 13.8 9.8 15.4 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/></svg>"}, {"id": "grabbing", "label": "Closed Hand / Grabbing", "cn": "抓握状态", "slot": "grabbing / closedhand", "category": "交互", "hotspot": [16, 16], "css": "grabbing", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9.6 15.4 C9.6 12.2 12.2 10.8 15.4 10.8 L18.6 10.8 C21.8 10.8 23.8 12.8 23.8 16.2 L23.8 18.8 C23.8 23.2 20.6 26.0 16.2 26.0 C12.0 26.0 9.6 23.2 9.6 19.0 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.25\"/><path d=\"M13.6 11.2 L13.6 15.2 M17.0 11.0 L17.0 15.2 M20.2 11.4 L20.2 15.2\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/></svg>"}, {"id": "copy", "label": "Copy", "cn": "复制", "slot": "copy / dragcopy", "category": "状态", "hotspot": [7, 8], "css": "copy", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/><path d=\"M23.2 7.2 L23.2 15.2 M19.2 11.2 L27.2 11.2\" stroke=\"#FFFFFF\" stroke-width=\"5.2\"/><path d=\"M23.2 7.2 L23.2 15.2 M19.2 11.2 L27.2 11.2\" stroke=\"#0F1E32\" stroke-width=\"2.4\"/></svg>"}, {"id": "alias", "label": "Alias / Shortcut", "cn": "创建快捷方式", "slot": "alias / draglink", "category": "状态", "hotspot": [7, 8], "css": "alias", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/><path d=\"M19.8 14.0 C19.9 10.8 21.9 9.7 26.0 9.7 M23.5 7.4 L26.2 9.7 L23.5 12.0\" stroke=\"#FFFFFF\" stroke-width=\"5.2\"/><path d=\"M19.8 14.0 C19.9 10.8 21.9 9.7 26.0 9.7 M23.5 7.4 L26.2 9.7 L23.5 12.0\" stroke=\"#0F1E32\" stroke-width=\"2.4\"/></svg>"}, {"id": "context-menu", "label": "Context Menu", "cn": "上下文菜单", "slot": "context-menu", "category": "状态", "hotspot": [7, 8], "css": "context-menu", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6.25 9.64 Q6.25 7.48 8.06 8.65 L16.65 14.20 Q18.47 15.37 17.70 17.39 L16.04 21.81 Q15.27 23.83 13.13 23.56 L8.39 22.97 Q6.25 22.70 6.25 20.54 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/><rect x=\"18.6\" y=\"6.6\" width=\"9.2\" height=\"9.2\" rx=\"2.4\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/><path d=\"M21.0 9.5 L25.4 9.5 M21.0 11.4 L25.4 11.4 M21.0 13.3 L24.0 13.3\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/></svg>"}, {"id": "vertical-text", "label": "Vertical Text", "cn": "竖排文本", "slot": "vertical-text", "category": "输入", "hotspot": [16, 16], "css": "vertical-text", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"5.6\" y=\"14.1\" width=\"20.8\" height=\"3.8\" rx=\"1.9\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></svg>"}, {"id": "cell", "label": "Cell Select", "cn": "单元格选择", "slot": "cell", "category": "工具", "hotspot": [16, 16], "css": "cell", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13.80 8.40 Q13.80 7.00 15.20 7.00 L16.80 7.00 Q18.20 7.00 18.20 8.40 L18.20 12.40 Q18.20 13.80 19.60 13.80 L23.60 13.80 Q25.00 13.80 25.00 15.20 L25.00 16.80 Q25.00 18.20 23.60 18.20 L19.60 18.20 Q18.20 18.20 18.20 19.60 L18.20 23.60 Q18.20 25.00 16.80 25.00 L15.20 25.00 Q13.80 25.00 13.80 23.60 L13.80 19.60 Q13.80 18.20 12.40 18.20 L8.40 18.20 Q7.00 18.20 7.00 16.80 L7.00 15.20 Q7.00 13.80 8.40 13.80 L12.40 13.80 Q13.80 13.80 13.80 12.40 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/></svg>"}, {"id": "zoom-in", "label": "Zoom In", "cn": "放大", "slot": "zoom-in / zoomin", "category": "工具", "hotspot": [14, 14], "css": "zoom-in", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"14.2\" cy=\"14.2\" r=\"7.4\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/><path d=\"M19.6 19.6 L25.6 25.6\" stroke=\"#FFFFFF\" stroke-width=\"2.8\"/><path d=\"M14.2 11.2 L14.2 17.2 M11.2 14.2 L17.2 14.2\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></svg>"}, {"id": "zoom-out", "label": "Zoom Out", "cn": "缩小", "slot": "zoom-out / zoomout", "category": "工具", "hotspot": [14, 14], "css": "zoom-out", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"14.2\" cy=\"14.2\" r=\"7.4\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/><path d=\"M19.6 19.6 L25.6 25.6\" stroke=\"#FFFFFF\" stroke-width=\"2.8\"/><path d=\"M11.2 14.2 L17.2 14.2\" stroke=\"#FFFFFF\" stroke-width=\"2.0\"/></svg>"}, {"id": "col-resize", "label": "Column Resize", "cn": "调整列宽", "slot": "col-resize", "category": "调整", "hotspot": [16, 16], "css": "col-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"14.6\" y=\"6.8\" width=\"2.8\" height=\"18.4\" rx=\"1.4\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/><path d=\"M7.09 16.95 Q5.80 16.00 7.09 15.05 L10.51 12.55 Q11.80 11.60 11.80 13.20 L11.80 18.80 Q11.80 20.40 10.51 19.45 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.1\"/><path d=\"M24.91 16.95 Q26.20 16.00 24.91 15.05 L21.49 12.55 Q20.20 11.60 20.20 13.20 L20.20 18.80 Q20.20 20.40 21.49 19.45 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.1\"/></svg>"}, {"id": "row-resize", "label": "Row Resize", "cn": "调整行高", "slot": "row-resize", "category": "调整", "hotspot": [16, 16], "css": "row-resize", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(90 16 16)\"><rect x=\"14.6\" y=\"6.8\" width=\"2.8\" height=\"18.4\" rx=\"1.4\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/><path d=\"M7.09 16.95 Q5.80 16.00 7.09 15.05 L10.51 12.55 Q11.80 11.60 11.80 13.20 L11.80 18.80 Q11.80 20.40 10.51 19.45 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.1\"/><path d=\"M24.91 16.95 Q26.20 16.00 24.91 15.05 L21.49 12.55 Q20.20 11.60 20.20 13.20 L20.20 18.80 Q20.20 20.40 21.49 19.45 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.1\"/></g></svg>"}, {"id": "all-scroll", "label": "All Scroll", "cn": "全向滚动", "slot": "all-scroll", "category": "调整", "hotspot": [16, 16], "css": "all-scroll", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"16\" cy=\"16\" r=\"2.8\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.1\"/><path d=\"M16 6.0 L18.6 9.8 L13.4 9.8 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/><path d=\"M16 26.0 L18.6 22.2 L13.4 22.2 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/><path d=\"M6.0 16 L9.8 13.4 L9.8 18.6 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/><path d=\"M26.0 16 L22.2 13.4 L22.2 18.6 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"1.9\"/></svg>"}, {"id": "right-ptr", "label": "Right Pointer", "cn": "右向指针", "slot": "right_ptr", "category": "基础", "hotspot": [22, 7], "css": "default", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"32\" height=\"32\" viewBox=\"0 0 32 32\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(32 0) scale(-1 1)\"><path d=\"M9.57 9.62 Q9.57 7.02 11.75 8.43 L20.90 14.34 Q23.09 15.75 22.17 18.18 L20.47 22.68 Q19.55 25.11 16.97 24.79 L12.15 24.19 Q9.57 23.86 9.57 21.26 Z\" fill=\"#0F1E32\" stroke=\"#FFFFFF\" stroke-width=\"2.35\"/></g></svg>"}]};
+
+    const state = {
+      theme: 'both',
+      category: '全部',
+      size: 48,
+      bg: 'surface-slate',
+      showHotspot: false,
+      playTheme: 'light',
+      modalId: null,
+      modalTheme: 'light'
+    };
+
+    const categories = ['全部', '基础', '交互', '输入', '状态', '调整', '工具'];
+
+    function svgToDataUrl(svgStr) {
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 1800);
+    }
+
+    function renderCategories() {
+      const wrap = document.getElementById('categoryTabs');
+      wrap.innerHTML = '';
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = cat;
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium transition ' + (
+          state.category === cat
+            ? 'bg-slate-900 text-white shadow-sm'
+            : 'text-slate-600 hover:bg-slate-100'
+        );
+        btn.addEventListener('click', () => {
+          state.category = cat;
+          renderCategories();
+          renderGrid();
+        });
+        wrap.appendChild(btn);
+      });
+    }
+
+    function isDarkSurface(bgClass) {
+      return bgClass === 'surface-dark' || bgClass === 'surface-slate' || bgClass === 'surface-indigo';
+    }
+
+    function makePreviewBox(item, mode) {
+      const box = document.createElement('div');
+      const px = state.size;
+      const hx = (item.hotspot[0] / 32) * px;
+      const hy = (item.hotspot[1] / 32) * px;
+      const waitCls = '';
+      box.className = 'relative flex items-center justify-center' + waitCls;
+      box.style.width = px + 'px';
+      box.style.height = px + 'px';
+      box.innerHTML = item.svg;
+      const svgEl = box.querySelector('svg');
+      if (svgEl) {
+        svgEl.style.width = px + 'px';
+        svgEl.style.height = px + 'px';
+      }
+      if (state.showHotspot) {
+        const dot = document.createElement('span');
+        dot.className = 'hotspot-dot';
+        dot.style.left = hx + 'px';
+        dot.style.top = hy + 'px';
+        box.appendChild(dot);
+      }
+      return box;
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('cursorGrid');
+      grid.innerHTML = '';
+      const darkBg = isDarkSurface(state.bg);
+      const list = CURSOR_DATA.light.filter(it => state.category === '全部' || it.category === state.category);
+
+      list.forEach(lightItem => {
+        const darkItem = CURSOR_DATA.dark.find(x => x.id === lightItem.id);
+        const card = document.createElement('div');
+        card.className = 'cursor-card rounded-2xl border overflow-hidden shadow-sm cursor-pointer ' +
+          (darkBg ? 'border-slate-700/80' : 'border-slate-200 bg-white');
+
+        const activeItem = state.theme === 'dark' ? darkItem : lightItem;
+        card.style.cursor = `url("${svgToDataUrl(activeItem.svg)}") ${activeItem.hotspot[0]} ${activeItem.hotspot[1]}, ${activeItem.css}`;
+
+        const stage = document.createElement('div');
+        stage.className = `px-4 py-7 flex items-center justify-center gap-6 ${state.bg}`;
+
+        if (state.theme === 'both' || state.theme === 'light') {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex flex-col items-center gap-1.5';
+          wrap.appendChild(makePreviewBox(lightItem, 'light'));
+          if (state.theme === 'both') {
+            const tag = document.createElement('span');
+            tag.className = 'text-[10px] font-medium ' + (darkBg ? 'text-slate-300' : 'text-slate-500');
+            tag.textContent = 'Light';
+            wrap.appendChild(tag);
+          }
+          stage.appendChild(wrap);
+        }
+        if (state.theme === 'both' || state.theme === 'dark') {
+          const wrap = document.createElement('div');
+          wrap.className = 'flex flex-col items-center gap-1.5';
+          wrap.appendChild(makePreviewBox(darkItem, 'dark'));
+          if (state.theme === 'both') {
+            const tag = document.createElement('span');
+            tag.className = 'text-[10px] font-medium ' + (darkBg ? 'text-slate-300' : 'text-slate-500');
+            tag.textContent = 'Dark';
+            wrap.appendChild(tag);
+          }
+          stage.appendChild(wrap);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'px-4 py-3 bg-white flex items-center justify-between gap-2 border-t border-slate-100';
+        meta.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-slate-900 truncate">${lightItem.cn}</div>
+            <div class="text-[11px] font-mono text-slate-500 truncate">${lightItem.id}</div>
+          </div>
+          <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">${lightItem.hotspot[0]}, ${lightItem.hotspot[1]}</span>
+        `;
+
+        card.appendChild(stage);
+        card.appendChild(meta);
+        card.addEventListener('click', () => openModal(lightItem.id));
+        grid.appendChild(card);
+      });
+    }
+
+    function updatePlayground() {
+      const pg = document.getElementById('playground');
+      pg.className = `rounded-xl p-5 border border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-3 transition-colors ${state.bg}`;
+      const dataset = CURSOR_DATA[state.playTheme];
+      document.querySelectorAll('.play-zone').forEach(zone => {
+        const cid = zone.getAttribute('data-cur');
+        const it = dataset.find(x => x.id === cid);
+        if (it) {
+          zone.style.cursor = `url("${svgToDataUrl(it.svg)}") ${it.hotspot[0]} ${it.hotspot[1]}, ${it.css}`;
+        }
+      });
+    }
+
+    function openModal(id) {
+      state.modalId = id;
+      const lightIt = CURSOR_DATA.light.find(x => x.id === id);
+      const darkIt = CURSOR_DATA.dark.find(x => x.id === id);
+      if (!lightIt || !darkIt) return;
+
+      document.getElementById('modalTitle').textContent = `${lightIt.cn} · ${lightIt.label}`;
+      document.getElementById('modalSub').textContent = `分类：${lightIt.category} · 槽位：${lightIt.slot || lightIt.id} · 文件：${lightIt.id}.svg`;
+      document.getElementById('modalHotspot').textContent = `Hotspot: (${lightIt.hotspot[0]}, ${lightIt.hotspot[1]}) / 32×32`;
+
+      const lWrap = document.getElementById('modalLightSvg');
+      const dWrap = document.getElementById('modalDarkSvg');
+      lWrap.innerHTML = lightIt.svg;
+      dWrap.innerHTML = darkIt.svg;
+      [lWrap, dWrap].forEach(w => {
+        const s = w.querySelector('svg');
+        if (s) { s.style.width = '96px'; s.style.height = '96px'; }
+        const dot = document.createElement('span');
+        dot.className = 'hotspot-dot';
+        dot.style.left = ((lightIt.hotspot[0] / 32) * 96) + 'px';
+        dot.style.top = ((lightIt.hotspot[1] / 32) * 96) + 'px';
+        w.appendChild(dot);
+      });
+
+      updateModalCode();
+      const modal = document.getElementById('modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateModalCode() {
+      if (!state.modalId) return;
+      const it = CURSOR_DATA[state.modalTheme].find(x => x.id === state.modalId);
+      document.getElementById('modalCode').textContent = it ? it.svg : '';
+      document.querySelectorAll('.mt-btn').forEach(btn => {
+        const active = btn.getAttribute('data-mt') === state.modalTheme;
+        btn.className = active
+          ? 'mt-btn px-2.5 py-1 rounded-md bg-slate-900 text-white font-medium'
+          : 'mt-btn px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 font-medium';
+      });
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function downloadSvg(mode) {
+      const it = CURSOR_DATA[mode].find(x => x.id === state.modalId);
+      if (!it) return;
+      const blob = new Blob([it.svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${mode}-${it.id}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`已下载 ${mode}-${it.id}.svg`);
+    }
+
+    // Wire events
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.theme = btn.getAttribute('data-theme');
+        document.querySelectorAll('.theme-btn').forEach(b => {
+          b.className = 'theme-btn px-3 py-1.5 rounded-lg text-xs font-medium ' + (
+            b === btn ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          );
+        });
+        renderGrid();
+      });
+    });
+
+    document.querySelectorAll('.size-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.size = Number(btn.getAttribute('data-size'));
+        document.querySelectorAll('.size-btn').forEach(b => {
+          b.className = 'size-btn px-2 py-1 rounded text-xs font-medium ' + (
+            b === btn ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+          );
+        });
+        renderGrid();
+      });
+    });
+
+    document.querySelectorAll('.bg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.bg = btn.getAttribute('data-bg');
+        document.querySelectorAll('.bg-btn').forEach(b => {
+          b.classList.remove('border-2', 'border-sky-500');
+          b.classList.add('border', 'border-slate-300');
+        });
+        btn.classList.remove('border', 'border-slate-300');
+        btn.classList.add('border-2', 'border-sky-500');
+        renderGrid();
+        updatePlayground();
+      });
+    });
+
+    document.getElementById('hotspotToggle').addEventListener('click', () => {
+      state.showHotspot = !state.showHotspot;
+      const btn = document.getElementById('hotspotToggle');
+      btn.className = state.showHotspot
+        ? 'px-3 py-2 rounded-xl text-xs font-medium border border-red-300 bg-red-50 text-red-700 flex items-center gap-1.5'
+        : 'px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5';
+      renderGrid();
+    });
+
+    document.querySelectorAll('.pt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.playTheme = btn.getAttribute('data-pt');
+        document.querySelectorAll('.pt-btn').forEach(b => {
+          b.className = 'pt-btn px-2.5 py-1 rounded text-xs font-medium ' + (
+            b === btn ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+          );
+        });
+        updatePlayground();
+      });
+    });
+
+    document.querySelectorAll('.mt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.modalTheme = btn.getAttribute('data-mt');
+        updateModalCode();
+      });
+    });
+
+    document.getElementById('closeModal').addEventListener('click', closeModal);
+    document.getElementById('modal').addEventListener('click', (e) => {
+      if (e.target.id === 'modal') closeModal();
+    });
+
+    document.getElementById('copySvgBtn').addEventListener('click', async () => {
+      const code = document.getElementById('modalCode').textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast('SVG 代码已复制');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('SVG 代码已复制');
+      }
+    });
+
+    document.getElementById('dlLightBtn').addEventListener('click', () => downloadSvg('light'));
+    document.getElementById('dlDarkBtn').addEventListener('click', () => downloadSvg('dark'));
+
+    renderCategories();
+    renderGrid();
+    updatePlayground();
+  </script>
+</body>
+</html>

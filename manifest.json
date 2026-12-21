@@ -1,0 +1,378 @@
+{
+  "name": "FIlide Cursor",
+  "version": "1.0.0",
+  "viewBox": "0 0 32 32",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "overlay_spec": {
+    "badge_size": "10x10px (on 32x32 viewBox)",
+    "overlay_stroke": {
+      "outer_casing": 5.2,
+      "inner_core": 2.4
+    },
+    "arrow_anchor": {
+      "position": "top-right",
+      "center": [
+        23.2,
+        11.2
+      ],
+      "applies_to": [
+        "help",
+        "not-allowed",
+        "copy",
+        "alias",
+        "context-menu"
+      ]
+    },
+    "hand_anchor": {
+      "position": "bottom-left",
+      "center": [
+        12.2,
+        22.4
+      ],
+      "style": "white-fill bold-outline (~13px tall for small-size legibility)",
+      "applies_to": [
+        "location",
+        "person"
+      ]
+    }
+  },
+  "animations": {
+    "progress": "Outer perimeter flowing aurora-green glow trail (CSS stroke-dashoffset)",
+    "wait": "Concentric ring flowing aurora-green glow sweep"
+  },
+  "cursors": [
+    {
+      "id": "normal",
+      "label": "Normal Select",
+      "cn": "正常选择",
+      "windows_slot": "normal",
+      "category": "基础",
+      "hotspot": [
+        10,
+        7
+      ]
+    },
+    {
+      "id": "text",
+      "label": "Text Select",
+      "cn": "文本选择",
+      "windows_slot": "ibeam",
+      "category": "输入",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "pointer",
+      "label": "Link Select",
+      "cn": "链接选择",
+      "windows_slot": "hand",
+      "category": "交互",
+      "hotspot": [
+        14,
+        6
+      ]
+    },
+    {
+      "id": "wait",
+      "label": "Busy",
+      "cn": "忙",
+      "windows_slot": "wait",
+      "category": "状态",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "ns-resize",
+      "label": "Vertical Resize",
+      "cn": "垂直调整大小",
+      "windows_slot": "sizens",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "ew-resize",
+      "label": "Horizontal Resize",
+      "cn": "水平调整大小",
+      "windows_slot": "sizewe",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "nwse-resize",
+      "label": "Diagonal Resize 1",
+      "cn": "沿对角线调整大小 1",
+      "windows_slot": "sizenwse",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "nesw-resize",
+      "label": "Diagonal Resize 2",
+      "cn": "沿对角线调整大小 2",
+      "windows_slot": "sizenesw",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "move",
+      "label": "Move",
+      "cn": "移动",
+      "windows_slot": "sizeall",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "help",
+      "label": "Help Select",
+      "cn": "帮助选择",
+      "windows_slot": "help",
+      "category": "状态",
+      "hotspot": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "not-allowed",
+      "label": "Unavailable",
+      "cn": "不可用",
+      "windows_slot": "no",
+      "category": "状态",
+      "hotspot": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "progress",
+      "label": "Working in Background",
+      "cn": "在后台工作",
+      "windows_slot": "appstarting",
+      "category": "状态",
+      "hotspot": [
+        10,
+        7
+      ]
+    },
+    {
+      "id": "alternate",
+      "label": "Alternate Select",
+      "cn": "备用选择",
+      "windows_slot": "up",
+      "category": "基础",
+      "hotspot": [
+        16,
+        10
+      ]
+    },
+    {
+      "id": "crosshair",
+      "label": "Precision Select",
+      "cn": "精确选择",
+      "windows_slot": "cross",
+      "category": "工具",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "pen",
+      "label": "Handwriting",
+      "cn": "笔",
+      "windows_slot": "nwpen",
+      "category": "工具",
+      "hotspot": [
+        7,
+        7
+      ]
+    },
+    {
+      "id": "location",
+      "label": "Location Select",
+      "cn": "位置选择",
+      "windows_slot": "pin",
+      "category": "交互",
+      "hotspot": [
+        14,
+        4
+      ]
+    },
+    {
+      "id": "person",
+      "label": "Person Select",
+      "cn": "个人选择",
+      "windows_slot": "person",
+      "category": "交互",
+      "hotspot": [
+        14,
+        4
+      ]
+    },
+    {
+      "id": "grab",
+      "label": "Open Hand / Grab",
+      "cn": "张开抓手",
+      "windows_slot": "grab / openhand",
+      "category": "交互",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "grabbing",
+      "label": "Closed Hand / Grabbing",
+      "cn": "抓握状态",
+      "windows_slot": "grabbing / closedhand",
+      "category": "交互",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "copy",
+      "label": "Copy",
+      "cn": "复制",
+      "windows_slot": "copy / dragcopy",
+      "category": "状态",
+      "hotspot": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "alias",
+      "label": "Alias / Shortcut",
+      "cn": "创建快捷方式",
+      "windows_slot": "alias / draglink",
+      "category": "状态",
+      "hotspot": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "context-menu",
+      "label": "Context Menu",
+      "cn": "上下文菜单",
+      "windows_slot": "context-menu",
+      "category": "状态",
+      "hotspot": [
+        7,
+        8
+      ]
+    },
+    {
+      "id": "vertical-text",
+      "label": "Vertical Text",
+      "cn": "竖排文本",
+      "windows_slot": "vertical-text",
+      "category": "输入",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "cell",
+      "label": "Cell Select",
+      "cn": "单元格选择",
+      "windows_slot": "cell",
+      "category": "工具",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "zoom-in",
+      "label": "Zoom In",
+      "cn": "放大",
+      "windows_slot": "zoom-in / zoomin",
+      "category": "工具",
+      "hotspot": [
+        14,
+        14
+      ]
+    },
+    {
+      "id": "zoom-out",
+      "label": "Zoom Out",
+      "cn": "缩小",
+      "windows_slot": "zoom-out / zoomout",
+      "category": "工具",
+      "hotspot": [
+        14,
+        14
+      ]
+    },
+    {
+      "id": "col-resize",
+      "label": "Column Resize",
+      "cn": "调整列宽",
+      "windows_slot": "col-resize",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "row-resize",
+      "label": "Row Resize",
+      "cn": "调整行高",
+      "windows_slot": "row-resize",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "all-scroll",
+      "label": "All Scroll",
+      "cn": "全向滚动",
+      "windows_slot": "all-scroll",
+      "category": "调整",
+      "hotspot": [
+        16,
+        16
+      ]
+    },
+    {
+      "id": "right-ptr",
+      "label": "Right Pointer",
+      "cn": "右向指针",
+      "windows_slot": "right_ptr",
+      "category": "基础",
+      "hotspot": [
+        22,
+        7
+      ]
+    }
+  ]
+}
