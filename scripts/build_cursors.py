@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 import tarfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 if os.name == "nt":
@@ -51,8 +52,8 @@ WORK = os.path.join(DIST, "_work")
 WINDOWS_SLOT_MAP = {
     "normal": "Normal.cur",
     "help": "Help.cur",
-    "progress": "Working.cur",
-    "wait": "Busy.cur",
+    "progress": "Working.ani",
+    "wait": "Busy.ani",
     "crosshair": "Precision.cur",
     "text": "Text.cur",
     "pen": "Handwriting.cur",
@@ -66,6 +67,11 @@ WINDOWS_SLOT_MAP = {
     "pointer": "Link.cur",
     "location": "Location.cur",
     "person": "Person.cur",
+}
+
+ANI_FRAME_SETTINGS = {
+    "wait": (12, 6),
+    "progress": (16, 5),
 }
 
 LINUX_ALIASES = {
@@ -102,7 +108,37 @@ def render_png(svg_path: str, size: int) -> bytes:
     return cairosvg.svg2png(url=svg_path, output_width=size, output_height=size)
 
 
-def write_cur(png_bytes_list, sizes, hotspot_32, out_path: str):
+def render_animated_png(svg_path: str, size: int, cursor_id: str, phase: float) -> bytes:
+    ET.register_namespace("", "http://www.w3.org/2000/svg")
+    root = ET.parse(svg_path).getroot()
+    animated_nodes = 0
+    for element in root.iter():
+        class_name = element.attrib.get("class", "")
+        if cursor_id == "wait" and class_name.startswith("flow-w-"):
+            dasharray, cycle_length = "28 26", 54
+        elif cursor_id == "progress" and class_name.startswith("flow-rim"):
+            dasharray = "12 50" if class_name.startswith("flow-rim2") else "22 40"
+            cycle_length = 62
+        else:
+            continue
+        element.attrib.pop("class")
+        element.set("stroke-dasharray", dasharray)
+        element.set("stroke-dashoffset", f"{-cycle_length * phase:.3f}")
+        animated_nodes += 1
+
+    for element in list(root):
+        if element.tag == "{http://www.w3.org/2000/svg}style":
+            root.remove(element)
+    if not animated_nodes:
+        raise ValueError(f"No animation paths found in {svg_path}")
+
+    svg_bytes = ET.tostring(root, encoding="utf-8")
+    return cairosvg.svg2png(
+        bytestring=svg_bytes, output_width=size, output_height=size
+    )
+
+
+def build_cur(png_bytes_list, sizes, hotspot_32) -> bytes:
     """Write a multi-size Windows .cur file containing PNG-compressed frames."""
     count = len(sizes)
     header = struct.pack("<HHH", 0, 2, count)  # reserved=0, type=2 (.cur), count
@@ -119,12 +155,47 @@ def write_cur(png_bytes_list, sizes, hotspot_32, out_path: str):
         )
         payloads.append(png_data)
         offset += len(png_data)
+    output = io.BytesIO()
+    output.write(header)
+    for entry in entries:
+        output.write(entry)
+    for payload in payloads:
+        output.write(payload)
+    return output.getvalue()
+
+
+def write_cur(png_bytes_list, sizes, hotspot_32, out_path: str):
     with open(out_path, "wb") as f:
-        f.write(header)
-        for e in entries:
-            f.write(e)
-        for p in payloads:
-            f.write(p)
+        f.write(build_cur(png_bytes_list, sizes, hotspot_32))
+
+
+def riff_chunk(chunk_id: bytes, data: bytes) -> bytes:
+    padding = b"\0" if len(data) % 2 else b""
+    return chunk_id + struct.pack("<I", len(data)) + data + padding
+
+
+def riff_list(list_type: bytes, chunks) -> bytes:
+    return riff_chunk(b"LIST", list_type + b"".join(chunks))
+
+
+def write_ani(cur_frames, jif_rate: int, out_path: str):
+    frame_count = len(cur_frames)
+    if frame_count == 0:
+        raise ValueError("An animated cursor requires at least one frame")
+
+    header = struct.pack(
+        "<9I", 36, frame_count, frame_count, 0, 0, 0, 0, jif_rate, 1
+    )
+    rates = struct.pack(f"<{frame_count}I", *([jif_rate] * frame_count))
+    frames = [riff_chunk(b"icon", frame) for frame in cur_frames]
+    ani_data = (
+        b"ACON"
+        + riff_chunk(b"anih", header)
+        + riff_list(b"fram", frames)
+        + riff_chunk(b"rate", rates)
+    )
+    with open(out_path, "wb") as f:
+        f.write(b"RIFF" + struct.pack("<I", len(ani_data)) + ani_data)
 
 
 def write_windows_inf(scheme_name: str, out_path: str):
@@ -144,8 +215,8 @@ HKCU,"Control Panel\Cursors\Schemes","%SCHEME_NAME%",,"%10%\%CUR_DIR%\%pointer%,
 [Scheme.Cur]
 "Normal.cur"
 "Help.cur"
-"Working.cur"
-"Busy.cur"
+"Working.ani"
+"Busy.ani"
 "Precision.cur"
 "Text.cur"
 "Handwriting.cur"
@@ -165,8 +236,8 @@ CUR_DIR       = "Cursors\{scheme_name}"
 SCHEME_NAME   = "{scheme_name}"
 pointer       = "Normal.cur"
 help          = "Help.cur"
-work          = "Working.cur"
-busy          = "Busy.cur"
+work          = "Working.ani"
+busy          = "Busy.ani"
 cross         = "Precision.cur"
 Text          = "Text.cur"
 Hand          = "Handwriting.cur"
@@ -209,8 +280,21 @@ def build_windows(manifest):
             if cid not in WINDOWS_SLOT_MAP:
                 continue
             svg_file = os.path.join(ROOT, "svg", mode, f"{cid}.svg")
-            pngs = [render_png(svg_file, sz) for sz in sizes]
-            write_cur(pngs, sizes, cur["hotspot"], os.path.join(win_dir, WINDOWS_SLOT_MAP[cid]))
+            out_file = os.path.join(win_dir, WINDOWS_SLOT_MAP[cid])
+            if cid in ANI_FRAME_SETTINGS:
+                frame_count, jif_rate = ANI_FRAME_SETTINGS[cid]
+                cur_frames = []
+                for frame in range(frame_count):
+                    phase = frame / frame_count
+                    pngs = [
+                        render_animated_png(svg_file, sz, cid, phase)
+                        for sz in sizes
+                    ]
+                    cur_frames.append(build_cur(pngs, sizes, cur["hotspot"]))
+                write_ani(cur_frames, jif_rate, out_file)
+            else:
+                pngs = [render_png(svg_file, sz) for sz in sizes]
+                write_cur(pngs, sizes, cur["hotspot"], out_file)
         write_windows_inf(scheme_name, os.path.join(win_dir, "install.inf"))
         out_zip = os.path.join(DIST, f"FIlide-Cursor-Windows-{label}.zip")
         with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:

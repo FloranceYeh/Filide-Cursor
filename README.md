@@ -82,7 +82,7 @@ python3 scripts/build_cursors.py
 构建产物会输出到 `dist/` 目录：
 
 - `dist/FIlide-Cursor-SVG.zip`：全套 60 个 SVG 矢量源与 `manifest.json`
-- `dist/FIlide-Cursor-Windows-Light.zip` / `Dark.zip`：Windows `.cur` 图标与右键一键安装 `install.inf`
+- `dist/FIlide-Cursor-Windows-Light.zip` / `Dark.zip`：Windows `.cur` 静态光标、`.ani` 动画光标（忙碌与后台工作）与右键安装 `install.inf`
 - `dist/FIlide-Cursor-Linux-Xcursor.tar.gz`：Linux X11/Wayland 主题包（含 `index.theme` 与常用别名软链）
 
 ## 许可
