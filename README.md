@@ -2,6 +2,8 @@
 
 一套极简、圆润几何风格的跨平台双主题矢量光标套组（浅色 **Light** / 深色 **Dark** 各 **30** 款，共 **60** 个 SVG），覆盖 **Windows、macOS、Linux (Xcursor/Wayland) 与 Web CSS** 常用指针槽位。
 
+![FIlide Cursor Light and Dark preview](preview/filide-cursor-gallery.png)
+
 ## 设计规范
 
 - **画布与描边**：统一 `32×32` `viewBox`，`stroke-linecap="round"` / `stroke-linejoin="round"`，主体描边 `2.2–2.35`。
