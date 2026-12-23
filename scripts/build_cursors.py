@@ -320,13 +320,26 @@ def build_linux(manifest):
             cid = cur["id"]
             svg_file = os.path.join(ROOT, "svg", mode, f"{cid}.svg")
             cfg_lines = []
-            for sz in sizes:
-                png_path = os.path.join(WORK, f"{mode}-{cid}-{sz}.png")
-                with open(png_path, "wb") as pf:
-                    pf.write(render_png(svg_file, sz))
-                hx = max(0, min(sz - 1, round(cur["hotspot"][0] * sz / 32)))
-                hy = max(0, min(sz - 1, round(cur["hotspot"][1] * sz / 32)))
-                cfg_lines.append(f"{sz} {hx} {hy} {png_path}")
+            if cid in ANI_FRAME_SETTINGS:
+                frame_count, jif_rate = ANI_FRAME_SETTINGS[cid]
+                delay_ms = max(1, round(jif_rate * 1000 / 60))
+                for sz in sizes:
+                    hx = max(0, min(sz - 1, round(cur["hotspot"][0] * sz / 32)))
+                    hy = max(0, min(sz - 1, round(cur["hotspot"][1] * sz / 32)))
+                    for frame in range(frame_count):
+                        phase = frame / frame_count
+                        png_path = os.path.join(WORK, f"{mode}-{cid}-{sz}-{frame:02d}.png")
+                        with open(png_path, "wb") as pf:
+                            pf.write(render_animated_png(svg_file, sz, cid, phase))
+                        cfg_lines.append(f"{sz} {hx} {hy} {png_path} {delay_ms}")
+            else:
+                for sz in sizes:
+                    png_path = os.path.join(WORK, f"{mode}-{cid}-{sz}.png")
+                    with open(png_path, "wb") as pf:
+                        pf.write(render_png(svg_file, sz))
+                    hx = max(0, min(sz - 1, round(cur["hotspot"][0] * sz / 32)))
+                    hy = max(0, min(sz - 1, round(cur["hotspot"][1] * sz / 32)))
+                    cfg_lines.append(f"{sz} {hx} {hy} {png_path}")
             cfg_path = os.path.join(WORK, f"{mode}-{cid}.cursor")
             with open(cfg_path, "w", encoding="utf-8") as cf:
                 cf.write("\n".join(cfg_lines) + "\n")
