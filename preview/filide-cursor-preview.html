@@ -276,6 +276,94 @@
       return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
     }
 
+    // Build an explicit static-offset SVG frame so browsers animate cursor: url(...) even when stationary
+    function buildAnimatedFrameSvg(svgStr, id, phase) {
+      let s = svgStr.replace(/<style>[\s\S]*?<\/style>/g, '');
+      if (id === 'wait') {
+        const off = (-54 * phase).toFixed(2);
+        s = s.replace(/class="flow-w-[a-z]+"/g, `stroke-dasharray="28 26" stroke-dashoffset="${off}"`);
+      } else if (id === 'progress') {
+        const off = (-62 * phase).toFixed(2);
+        s = s.replace(/class="flow-rim-[a-z]+"/g, `stroke-dasharray="22 40" stroke-dashoffset="${off}"`);
+        s = s.replace(/class="flow-rim2-[a-z]+"/g, `stroke-dasharray="12 50" stroke-dashoffset="${off}"`);
+      }
+      return s;
+    }
+
+    const __animCache = new Map();
+    function getAnimatedFrames(item) {
+      const key = item.id + ':' + item.svg.slice(0, 60) + ':' + item.svg.length;
+      if (__animCache.has(key)) return __animCache.get(key);
+      const count = item.id === 'wait' ? 12 : 16;
+      const frames = [];
+      for (let i = 0; i < count; i++) {
+        const frameSvg = buildAnimatedFrameSvg(item.svg, item.id, i / count);
+        frames.push(`url("${svgToDataUrl(frameSvg)}") ${item.hotspot[0]} ${item.hotspot[1]}, ${item.css}`);
+      }
+      __animCache.set(key, frames);
+      return frames;
+    }
+
+    // Floating DOM SVG follower for wait/progress so 60fps aurora flow works even when mouse is completely still
+    let __ghostEl = null;
+    let __ghostHotspot = [0, 0];
+    function ensureGhostCursor() {
+      if (!__ghostEl) {
+        __ghostEl = document.createElement('div');
+        __ghostEl.id = 'liveAnimCursor';
+        __ghostEl.style.cssText = 'position:fixed;top:0;left:0;width:32px;height:32px;pointer-events:none;z-index:99999;display:none;will-change:transform;';
+        document.body.appendChild(__ghostEl);
+      }
+      return __ghostEl;
+    }
+
+    function bindFloatingAnimatedCursor(el, item) {
+      if (item.id !== 'wait' && item.id !== 'progress') return;
+      el.style.cursor = 'none';
+      const move = (e) => {
+        const g = ensureGhostCursor();
+        g.style.transform = `translate3d(${e.clientX - __ghostHotspot[0]}px, ${e.clientY - __ghostHotspot[1]}px, 0)`;
+      };
+      const enter = (e) => {
+        const g = ensureGhostCursor();
+        __ghostHotspot = item.hotspot;
+        g.innerHTML = uniquifySvgIds(item.svg);
+        const svg = g.querySelector('svg');
+        if (svg) { svg.style.width = '32px'; svg.style.height = '32px'; svg.style.display = 'block'; }
+        g.style.display = 'block';
+        move(e);
+      };
+      const leave = () => {
+        if (__ghostEl) __ghostEl.style.display = 'none';
+      };
+      el.addEventListener('mouseenter', enter);
+      el.addEventListener('mousemove', move);
+      el.addEventListener('mouseleave', leave);
+      return () => {
+        leave();
+        el.removeEventListener('mouseenter', enter);
+        el.removeEventListener('mousemove', move);
+        el.removeEventListener('mouseleave', leave);
+      };
+    }
+
+    function attachAnimatedCursor(el, item) {
+      bindFloatingAnimatedCursor(el, item);
+    }
+
+    // Deduplicate internal SVG defs IDs so multiple inline cards never collide
+    let __svgUid = 0;
+    function uniquifySvgIds(svgStr) {
+      const suffix = '-' + (++__svgUid);
+      let s = svgStr;
+      const ids = [...s.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+      ids.forEach(oldId => {
+        s = s.replaceAll(`id="${oldId}"`, `id="${oldId}${suffix}"`);
+        s = s.replaceAll(`url(#${oldId})`, `url(#${oldId}${suffix})`);
+      });
+      return s;
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -318,7 +406,7 @@
       box.className = 'relative flex items-center justify-center' + waitCls;
       box.style.width = px + 'px';
       box.style.height = px + 'px';
-      box.innerHTML = item.svg;
+      box.innerHTML = uniquifySvgIds(item.svg);
       const svgEl = box.querySelector('svg');
       if (svgEl) {
         svgEl.style.width = px + 'px';
@@ -348,6 +436,7 @@
 
         const activeItem = state.theme === 'dark' ? darkItem : lightItem;
         card.style.cursor = `url("${svgToDataUrl(activeItem.svg)}") ${activeItem.hotspot[0]} ${activeItem.hotspot[1]}, ${activeItem.css}`;
+        attachAnimatedCursor(card, activeItem);
 
         const stage = document.createElement('div');
         if (state.theme === 'both') {
@@ -404,6 +493,11 @@
         const it = dataset.find(x => x.id === cid);
         if (it) {
           zone.style.cursor = `url("${svgToDataUrl(it.svg)}") ${it.hotspot[0]} ${it.hotspot[1]}, ${it.css}`;
+          // Reset old listeners cleanly by cloning only if animated cursor
+          if (zone.__animStop) { zone.__animStop(); zone.__animStop = null; }
+          if (it.id === 'wait' || it.id === 'progress') {
+            zone.__animStop = bindFloatingAnimatedCursor(zone, it);
+          }
         }
       });
     }
@@ -420,8 +514,8 @@
 
       const lWrap = document.getElementById('modalLightSvg');
       const dWrap = document.getElementById('modalDarkSvg');
-      lWrap.innerHTML = lightIt.svg;
-      dWrap.innerHTML = darkIt.svg;
+      lWrap.innerHTML = uniquifySvgIds(lightIt.svg);
+      dWrap.innerHTML = uniquifySvgIds(darkIt.svg);
       [lWrap, dWrap].forEach(w => {
         const s = w.querySelector('svg');
         if (s) { s.style.width = '96px'; s.style.height = '96px'; }
