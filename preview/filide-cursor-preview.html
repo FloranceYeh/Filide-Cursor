@@ -33,6 +33,25 @@
     .surface-slate {
       background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
     }
+    .surface-split {
+      background: linear-gradient(
+        90deg,
+        #ffffff 0%,
+        #fdfefe 12%,
+        #f8fafc 22%,
+        #f1f5f9 30%,
+        #e2e8f0 37%,
+        #cbd5e1 43%,
+        #94a3b8 49%,
+        #64748b 55%,
+        #475569 61%,
+        #334155 67%,
+        #1e293b 74%,
+        #0f172a 82%,
+        #080d1a 91%,
+        #020617 100%
+      );
+    }
     .cursor-card {
       transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     }
@@ -331,30 +350,31 @@
         card.style.cursor = `url("${svgToDataUrl(activeItem.svg)}") ${activeItem.hotspot[0]} ${activeItem.hotspot[1]}, ${activeItem.css}`;
 
         const stage = document.createElement('div');
-        stage.className = `px-4 py-7 flex items-center justify-center gap-6 ${state.bg}`;
+        if (state.theme === 'both') {
+          stage.className = 'grid grid-cols-2 surface-split';
 
-        if (state.theme === 'both' || state.theme === 'light') {
+          const leftWrap = document.createElement('div');
+          leftWrap.className = 'py-7 px-3 flex flex-col items-center justify-center gap-1.5';
+          leftWrap.appendChild(makePreviewBox(lightItem, 'light'));
+          const lTag = document.createElement('span');
+          lTag.className = 'text-[10px] font-medium text-slate-600';
+          lTag.textContent = 'Light';
+          leftWrap.appendChild(lTag);
+          stage.appendChild(leftWrap);
+
+          const rightWrap = document.createElement('div');
+          rightWrap.className = 'py-7 px-3 flex flex-col items-center justify-center gap-1.5';
+          rightWrap.appendChild(makePreviewBox(darkItem, 'dark'));
+          const rTag = document.createElement('span');
+          rTag.className = 'text-[10px] font-medium text-slate-300';
+          rTag.textContent = 'Dark';
+          rightWrap.appendChild(rTag);
+          stage.appendChild(rightWrap);
+        } else {
+          stage.className = `px-4 py-7 flex items-center justify-center gap-6 ${state.bg}`;
           const wrap = document.createElement('div');
           wrap.className = 'flex flex-col items-center gap-1.5';
-          wrap.appendChild(makePreviewBox(lightItem, 'light'));
-          if (state.theme === 'both') {
-            const tag = document.createElement('span');
-            tag.className = 'text-[10px] font-medium ' + (darkBg ? 'text-slate-300' : 'text-slate-500');
-            tag.textContent = 'Light';
-            wrap.appendChild(tag);
-          }
-          stage.appendChild(wrap);
-        }
-        if (state.theme === 'both' || state.theme === 'dark') {
-          const wrap = document.createElement('div');
-          wrap.className = 'flex flex-col items-center gap-1.5';
-          wrap.appendChild(makePreviewBox(darkItem, 'dark'));
-          if (state.theme === 'both') {
-            const tag = document.createElement('span');
-            tag.className = 'text-[10px] font-medium ' + (darkBg ? 'text-slate-300' : 'text-slate-500');
-            tag.textContent = 'Dark';
-            wrap.appendChild(tag);
-          }
+          wrap.appendChild(makePreviewBox(state.theme === 'dark' ? darkItem : lightItem, state.theme));
           stage.appendChild(wrap);
         }
 
