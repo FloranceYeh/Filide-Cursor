@@ -211,6 +211,25 @@ Scheme.Cur = 10,"%CUR_DIR%"
 
 [Scheme.Reg]
 HKCU,"Control Panel\Cursors\Schemes","%SCHEME_NAME%",,"%10%\%CUR_DIR%\%pointer%,%10%\%CUR_DIR%\%help%,%10%\%CUR_DIR%\%work%,%10%\%CUR_DIR%\%busy%,%10%\%CUR_DIR%\%cross%,%10%\%CUR_DIR%\%Text%,%10%\%CUR_DIR%\%Hand%,%10%\%CUR_DIR%\%unavailiable%,%10%\%CUR_DIR%\%Vert%,%10%\%CUR_DIR%\%Horz%,%10%\%CUR_DIR%\%Dgn1%,%10%\%CUR_DIR%\%Dgn2%,%10%\%CUR_DIR%\%move%,%10%\%CUR_DIR%\%alternate%,%10%\%CUR_DIR%\%link%,%10%\%CUR_DIR%\%pin%,%10%\%CUR_DIR%\%person%"
+HKCU,"Control Panel\Cursors",,"%SCHEME_NAME%"
+HKCU,"Control Panel\Cursors","Scheme Source",0x00010001,1
+HKCU,"Control Panel\Cursors","Arrow",0x00020000,"%10%\%CUR_DIR%\%pointer%"
+HKCU,"Control Panel\Cursors","Help",0x00020000,"%10%\%CUR_DIR%\%help%"
+HKCU,"Control Panel\Cursors","AppStarting",0x00020000,"%10%\%CUR_DIR%\%work%"
+HKCU,"Control Panel\Cursors","Wait",0x00020000,"%10%\%CUR_DIR%\%busy%"
+HKCU,"Control Panel\Cursors","Crosshair",0x00020000,"%10%\%CUR_DIR%\%cross%"
+HKCU,"Control Panel\Cursors","IBeam",0x00020000,"%10%\%CUR_DIR%\%Text%"
+HKCU,"Control Panel\Cursors","NWPen",0x00020000,"%10%\%CUR_DIR%\%Hand%"
+HKCU,"Control Panel\Cursors","No",0x00020000,"%10%\%CUR_DIR%\%unavailiable%"
+HKCU,"Control Panel\Cursors","SizeNS",0x00020000,"%10%\%CUR_DIR%\%Vert%"
+HKCU,"Control Panel\Cursors","SizeWE",0x00020000,"%10%\%CUR_DIR%\%Horz%"
+HKCU,"Control Panel\Cursors","SizeNWSE",0x00020000,"%10%\%CUR_DIR%\%Dgn1%"
+HKCU,"Control Panel\Cursors","SizeNESW",0x00020000,"%10%\%CUR_DIR%\%Dgn2%"
+HKCU,"Control Panel\Cursors","SizeAll",0x00020000,"%10%\%CUR_DIR%\%move%"
+HKCU,"Control Panel\Cursors","UpArrow",0x00020000,"%10%\%CUR_DIR%\%alternate%"
+HKCU,"Control Panel\Cursors","Hand",0x00020000,"%10%\%CUR_DIR%\%link%"
+HKCU,"Control Panel\Cursors","Pin",0x00020000,"%10%\%CUR_DIR%\%pin%"
+HKCU,"Control Panel\Cursors","Person",0x00020000,"%10%\%CUR_DIR%\%person%"
 
 [Scheme.Cur]
 "Normal.cur"
@@ -256,6 +275,28 @@ person        = "Person.cur"
         f.write(inf)
 
 
+
+def write_windows_apply_ps1(scheme_name: str, out_path: str):
+    ps1 = f"""# Apply {scheme_name} immediately without logging out
+$ErrorActionPreference = 'Stop'
+$infPath = Join-Path $PSScriptRoot 'install.inf'
+Start-Process rundll32.exe -ArgumentList "setupapi,InstallHinfSection DefaultInstall 128 `"$infPath`"" -Wait -Verb RunAs
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class CursorRefresh {{
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
+}}
+"@
+[void][CursorRefresh]::SystemParametersInfo(0x0057, 0, [IntPtr]::Zero, 0x03)
+Write-Host "Applied {scheme_name}." -ForegroundColor Green
+"""
+    with open(out_path, "w", encoding="utf-8", newline="\r\n") as f:
+        f.write(ps1)
+
+
 def build_svg_zip(manifest):
     out_zip = os.path.join(DIST, "FIlide-Cursor-SVG.zip")
     with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -296,6 +337,7 @@ def build_windows(manifest):
                 pngs = [render_png(svg_file, sz) for sz in sizes]
                 write_cur(pngs, sizes, cur["hotspot"], out_file)
         write_windows_inf(scheme_name, os.path.join(win_dir, "install.inf"))
+        write_windows_apply_ps1(scheme_name, os.path.join(win_dir, "apply.ps1"))
         out_zip = os.path.join(DIST, f"FIlide-Cursor-Windows-{label}.zip")
         with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as zf:
             for fn in sorted(os.listdir(win_dir)):
